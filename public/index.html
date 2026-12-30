@@ -1,0 +1,85 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>SLAP NUMBER</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--table:#2436a8;--ink:#131a45;--card:#fffdf8;--slap:#ff4b2b;--sun:#ffd23f}
+*{box-sizing:border-box;margin:0}body{font:500 16px 'Bricolage Grotesque',system-ui,sans-serif;background:var(--table);color:#fff;min-height:100dvh;padding:16px}
+main{max-width:520px;margin:auto;display:flex;flex-direction:column;gap:12px;text-align:center}
+h1{font-size:clamp(3rem,16vw,5.5rem);line-height:.9;font-weight:800;margin:24px 0}h2{font-size:1.6rem}
+button,input,select{font:inherit;border:0;border-radius:12px;padding:13px;width:100%}
+button{background:var(--card);color:var(--ink);font-weight:800;cursor:pointer}button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun)}
+.hot{background:var(--sun)}.ghost{background:transparent;color:#fff;border:2px solid #ffffff55}
+.players{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.p{background:#ffffff18;border-radius:12px;padding:8px 10px;min-width:96px;border:3px solid transparent;overflow-wrap:anywhere}
+.p b{display:block;font-size:1.3rem}.p.turn{border-color:var(--sun)}.p.first{background:var(--slap)}.p.off{opacity:.45}
+.card{width:150px;height:210px;margin:auto;border-radius:18px;background:var(--card);color:var(--ink);display:grid;place-items:center;font-size:8rem;font-weight:800;box-shadow:0 8px 0 var(--ink)}
+.card.back{background:repeating-linear-gradient(45deg,#fffdf8 0 8px,#dfe2f5 8px 16px)}
+.deal{animation:deal .28s ease-out}@keyframes deal{from{transform:translateY(130px) rotate(-18deg) scale(.6);opacity:0}}
+#slap{background:var(--slap);color:#fff;font-size:3rem;height:130px;border-radius:28px;box-shadow:0 8px 0 var(--ink);touch-action:manipulation}
+#slap:active{transform:translateY(6px);box-shadow:0 2px 0 var(--ink)}
+.msg{min-height:3em;font-size:1.15rem}.code{font-size:3rem;letter-spacing:.2em;font-weight:800}
+.win{font-size:5rem;animation:pop .7s ease-out}@keyframes pop{from{transform:scale(0) rotate(-30deg)}}
+i{position:fixed;top:-12px;width:10px;height:16px;animation:fall 2.5s linear forwards}@keyframes fall{to{transform:translateY(105vh) rotate(700deg)}}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 4px;border-bottom:1px solid #fff3}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body><main id="app"></main><script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const AV=['🦊','🐼','🐯','🐸','🐵','🐙','🦁','🐨'],store=sessionStorage;
+let ws,S,me,view='home',action,toast='',seen=0,slapped=0,overSeen=false,ac,invite=new URLSearchParams(location.search).get('room')||'';
+function connect(){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+  ws.onopen=()=>{const s=store.getItem('slap');if(s)send({t:'rejoin',...JSON.parse(s)});toast='';render()};
+  ws.onclose=()=>{toast='Koneksi terputus, menyambung lagi…';render();setTimeout(connect,1500)};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);
+    if(m.t==='joined'){me=m.id;store.setItem('slap',JSON.stringify({code:m.code,token:m.token}))}
+    else if(m.t==='error'){toast=m.msg;render()}
+    else if(m.t==='gone'){store.removeItem('slap');S=null;view='home';render()}
+    else if(m.t==='wrong'){toast='Salah SLAP! Terkunci 1,5 detik.';beep(110,.3);render();setTimeout(()=>{toast='';render()},1500)}
+    else state(m)};
+}
+const send=o=>ws.readyState===1&&ws.send(JSON.stringify(o));
+function beep(f,d,type='square'){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
+addEventListener('pointerdown',()=>{ac||=new AudioContext();ac.resume()});
+function state(m){
+  const old=S;S=m;view='room';
+  if(m.last&&m.last.seq!==seen){seen=m.last.seq;beep(320,.08,'triangle');if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(m.last.call));u.lang='id-ID';u.rate=1.2;speechSynthesis.speak(u)}}
+  if(m.result&&m.result.seq!==slapped){slapped=m.result.seq;beep(880,.12);setTimeout(()=>beep(1320,.25),90);navigator.vibrate?.(80)}
+  if(m.phase==='over'&&!overSeen){overSeen=true;for(let i=0;i<70;i++){const c=document.createElement('i');c.style.cssText=`left:${Math.random()*100}vw;background:${['#ffd23f','#ff4b2b','#fff','#4be0a0'][i%4]};animation-delay:${Math.random()}s`;document.body.append(c);setTimeout(()=>c.remove(),4000)}[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.3),i*140))}
+  if(m.phase!=='over')overSeen=false;
+  render(old?.last?.seq!==m.last?.seq);
+  if(m.wait)setTimeout(()=>{if(S===m){m.wait=0;render()}},m.wait+30);
+}
+const who=id=>S.players.find(p=>p.id===id);
+const btn=(label,fn,cls='',off)=>`<button class="${cls}" onclick="${fn}" ${off?'disabled':''}>${label}</button>`;
+function go(v){view=v;toast='';render()}
+function form(a){action=a;go('form')}
+function submit(){
+  const name=$('name').value.trim();if(!name){toast='Isi nama dulu.';return render()}
+  store.setItem('name',name);store.setItem('av',$('av').value);
+  const m={t:action,name,avatar:$('av').value};
+  if(action==='create'){m.max=+$('max').value;m.mode=$('mode').value}
+  if(action==='join')m.code=$('code').value.trim();
+  send(m);
+}
+function leave(){send({t:'leave'});store.removeItem('slap');S=null;go('home')}
+function slap(){if(S?.phase&&S.last)send({t:'slap',seq:S.last.seq})}
+function play(){send({t:'play'})}
+addEventListener('keydown',e=>{if(view!=='room'||!S||S.phase==='lobby'||S.phase==='over'||e.repeat)return;if(e.code==='Space'){e.preventDefault();slap()}if(e.code==='Enter'){e.preventDefault();play()}});
+function render(fresh){
+  if(view==='form'&&$('name')){$('toast').textContent=toast;if($('av').dataset.a===action)return}
+  let h='';
+  if(view==='home')h=`<h1>SLAP<br>NUMBER</h1>${btn('Play Online',"form('quick')",'hot')}${btn('Create Room',"form('create')")}${btn('Join Room',"form('join')")}${btn('How to Play',"go('how')",'ghost')}`;
+  else if(view==='how')h=`<h2>Cara bermain</h2><p>Tiap giliran, keluarkan satu kartu. Angka disebut berurutan 1–9, 0, lalu 1 lagi, apa pun isi kartunya.</p><p>Kalau angka yang disebut <b>sama</b> dengan kartu, semua berebut menekan SLAP (atau Spasi). SLAP yang salah mengunci tombolmu 1,5 detik.</p><p><b>Kumpulkan kartu:</b> yang tercepat mengambil tumpukan; menang jika memegang 20 kartu.</p><p><b>Habiskan kartu:</b> tumpukan diberikan ke lawan; menang jika kartumu habis.</p>${btn('Kembali',"go('home')")}`;
+  else if(view==='form')h=`<h2>${{quick:'Play Online',create:'Create Room',join:'Join Room'}[action]}</h2><input id="name" maxlength="14" placeholder="Nama kamu" value="${esc(store.getItem('name')||'')}"><select id="av" data-a="${action}" aria-label="Avatar">${AV.map(a=>`<option ${a===store.getItem('av')?'selected':''}>${a}</option>`).join('')}</select>${action==='create'?'<select id="max"><option value="2">2 pemain</option><option value="6" selected>Multiplayer (sampai 6)</option></select><select id="mode"><option value="kumpul">Kumpulkan kartu (tercepat ambil tumpukan)</option><option value="habis">Habiskan kartu (tumpukan ke lawan)</option></select>':''}${action==='join'?`<input id="code" maxlength="5" placeholder="Kode room" value="${esc(invite)}">`:''}<p id="toast">${esc(toast)}</p>${btn('Masuk','submit()','hot')}${btn('Kembali',"go('home')",'ghost')}`;
+  else{
+    const host=S.host===me,list=`<div class="players">${S.players.map(p=>{const late=S.result?.late.find(x=>x.id===p.id),first=S.result?.id===p.id;return`<div class="p ${S.phase!=='lobby'&&S.turn===p.id?'turn':''} ${first?'first':''} ${p.online?'':'off'}">${p.avatar} ${esc(p.name)}${p.id===me?' (kamu)':''}${S.phase==='lobby'?(S.host===p.id?' 👑':''):`<b>${p.cards} kartu</b>`}${first?`⚡ ${S.result.ms} ms`:late?`${late.ms} ms`:''}</div>`}).join('')}</div>`;
+    if(S.phase==='lobby')h=`<h2>Kode room</h2><div class="code">${S.code}</div>${btn('Salin link undangan',"navigator.clipboard.writeText(location.origin+'/?room='+S.code);this.textContent='Link tersalin'",'ghost')}<p>${S.players.length}/${S.max} pemain, mode ${S.mode==='kumpul'?'kumpulkan':'habiskan'} kartu</p>${list}${host?btn('Start Game',"send({t:'start'})",'hot',S.players.length<2):'<p>Menunggu host memulai…</p>'}${btn('Keluar','leave()','ghost')}`;
+    else if(S.phase==='over'){const w=who(S.winner);h=`<div class="win">🏆 ${w.avatar}</div><h2>${esc(w.name)} menang!</h2><p>${S.plays} kartu dikeluarkan, ${Math.floor(S.duration/60)} menit ${S.duration%60} detik</p><table><tr><th>Pemain</th><th>SLAP menang</th><th>Salah</th><th>Tercepat</th></tr>${S.players.map(p=>`<tr><td>${p.avatar} ${esc(p.name)}</td><td>${p.slaps}</td><td>${p.wrong}</td><td>${p.best==null?'-':p.best+' ms'}</td></tr>`).join('')}</table>${host?btn('Main lagi',"send({t:'again'})",'hot'):'<p>Menunggu host…</p>'}${btn('Keluar','leave()','ghost')}`}
+    else{const l=S.last,mine=S.turn===me;
+      h=`${list}<div class="card ${l?'':'back'} ${fresh?'deal':''}">${l?l.card:''}</div><p class="msg">${l?`${esc(who(l.by)?.name||'')} menyebut <b>“${l.call}”</b>. ${S.pile} kartu di tengah.`:'Permainan dimulai.'}<br>${S.result?`⚡ ${esc(who(S.result.id).name)} tercepat (${S.result.ms} ms)`:esc(toast)}</p><button id="slap" onpointerdown="slap()">SLAP</button>${btn(mine?`Sebut “${S.next}” & keluarkan kartu`:`Giliran ${esc(who(S.turn).name)}`,'play()',mine?'hot':'ghost',!mine||S.wait>0)}`}
+  }
+  if(toast&&view!=='form'&&!(S&&view==='room'&&S.phase!=='lobby'))h+=`<p>${esc(toast)}</p>`;
+  $('app').innerHTML=h;
+}
+render();connect();
+</script></body></html>
