@@ -52,7 +52,7 @@ function state(m){
 const who=id=>S.players.find(p=>p.id===id);
 const btn=(label,fn,cls='',off)=>`<button class="${cls}" onclick="${fn}" ${off?'disabled':''}>${label}</button>`;
 function go(v){view=v;toast='';render()}
-function form(a){action=a;go('form')}
+function openForm(a){action=a;go('form')}
 function submit(){
   const name=$('name').value.trim();if(!name){toast='Isi nama dulu.';return render()}
   store.setItem('name',name);store.setItem('av',$('av').value);
@@ -68,7 +68,7 @@ addEventListener('keydown',e=>{if(view!=='room'||!S||S.phase==='lobby'||S.phase=
 function render(fresh){
   if(view==='form'&&$('name')){$('toast').textContent=toast;if($('av').dataset.a===action)return}
   let h='';
-  if(view==='home')h=`<h1>SLAP<br>NUMBER</h1>${btn('Play Online',"form('quick')",'hot')}${btn('Create Room',"form('create')")}${btn('Join Room',"form('join')")}${btn('How to Play',"go('how')",'ghost')}`;
+  if(view==='home')h=`<h1>SLAP<br>NUMBER</h1>${btn('Play Online',"openForm('quick')",'hot')}${btn('Create Room',"openForm('create')")}${btn('Join Room',"openForm('join')")}${btn('How to Play',"go('how')",'ghost')}`;
   else if(view==='how')h=`<h2>Cara bermain</h2><p>Tiap giliran, keluarkan satu kartu. Angka disebut berurutan 1–9, 0, lalu 1 lagi, apa pun isi kartunya.</p><p>Kalau angka yang disebut <b>sama</b> dengan kartu, semua berebut menekan SLAP (atau Spasi). SLAP yang salah mengunci tombolmu 1,5 detik.</p><p><b>Kumpulkan kartu:</b> yang tercepat mengambil tumpukan; menang jika memegang 20 kartu.</p><p><b>Habiskan kartu:</b> tumpukan diberikan ke lawan; menang jika kartumu habis.</p>${btn('Kembali',"go('home')")}`;
   else if(view==='form')h=`<h2>${{quick:'Play Online',create:'Create Room',join:'Join Room'}[action]}</h2><input id="name" maxlength="14" placeholder="Nama kamu" value="${esc(store.getItem('name')||'')}"><select id="av" data-a="${action}" aria-label="Avatar">${AV.map(a=>`<option ${a===store.getItem('av')?'selected':''}>${a}</option>`).join('')}</select>${action==='create'?'<select id="max"><option value="2">2 pemain</option><option value="6" selected>Multiplayer (sampai 6)</option></select><select id="mode"><option value="kumpul">Kumpulkan kartu (tercepat ambil tumpukan)</option><option value="habis">Habiskan kartu (tumpukan ke lawan)</option></select>':''}${action==='join'?`<input id="code" maxlength="5" placeholder="Kode room" value="${esc(invite)}">`:''}<p id="toast">${esc(toast)}</p>${btn('Masuk','submit()','hot')}${btn('Kembali',"go('home')",'ghost')}`;
   else{
